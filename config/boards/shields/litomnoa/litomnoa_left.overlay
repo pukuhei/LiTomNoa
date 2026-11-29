@@ -1,0 +1,74 @@
+#include <input/processors.dtsi>
+#include <dt-bindings/zmk/input_transform.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include "litomnoa.dtsi"
+
+&kscan0 {
+    num-keys = <21>;
+    mux-key-indices = <
+        255 255 255
+        0 5 10
+        1 6 11
+        2 7 12
+        3 8 13
+        4 9 14
+        15 16 17
+        18 19 20
+    >;
+    /* v0.9 gamepad D-pad: UP D13, LEFT D14, DOWN D15, RIGHT D16 -> keys 21..24.
+     * D16 also sees the XIAO VBAT divider; READ_BAT P0.14 stays unconfigured (Hi-Z). */
+    gamepad-gpios = <&gpio1 1 GPIO_ACTIVE_LOW>, <&gpio0 9 GPIO_ACTIVE_LOW>,
+                    <&gpio0 10 GPIO_ACTIVE_LOW>, <&gpio0 31 GPIO_ACTIVE_LOW>;
+    /* Decision 218: 4 deep-press slots at columns 48..51 (positions 48..51). Slot 0 = Q (key 0) -> Esc in
+     * the default layer; the keys are runtime settings (deep_key_0..3). */
+    deep-keys = <0 255 255 255>;
+    deep-column-base = <48>;
+    deep-threshold = <230>;
+    deep-hold-ms = <300>;
+    rest-mv = <2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970>;
+    bottom-mv = <750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750>;
+};
+&left_encoder { status = "okay"; };
+// I2C設定 (OLED用)
+&pinctrl {
+    i2c1_default: i2c1_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 5)>;
+        };
+    };
+
+    i2c1_sleep: i2c1_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 5)>;
+            low-power-enable;
+        };
+    };
+};
+
+&i2c1 {
+    status = "okay";
+    compatible = "nordic,nrf-twi";
+    pinctrl-0 = <&i2c1_default>;
+    pinctrl-1 = <&i2c1_sleep>;
+    pinctrl-names = "default", "sleep";
+
+    clock-frequency = <100000>;
+    oled: ssd1306@3c {
+        compatible = "solomon,ssd1306fb";
+        reg = <0x3c>;
+        width = <128>;
+        height = <32>;
+        segment-offset = <0>;
+        page-offset = <0>;
+        display-offset = <0>;
+        multiplex-ratio = <31>;
+        com-sequential;
+        inversion-on;
+        prechargep = <0x22>;
+    };
+};
+
+&xiao_serial { status = "disabled"; };
+&uart0 { status = "disabled";};

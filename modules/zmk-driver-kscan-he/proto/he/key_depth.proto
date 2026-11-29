@@ -1,0 +1,56 @@
+// Live key depth for a meter in the browser (LiTomNoa decision 215).
+// Custom Studio RPC subsystem "he__key_depth". The page sends Start every second or so
+// (keep-alive); the keyboard then sends Frame notifications until the keep-alive runs out.
+// source 0 is the half on USB (the Studio central), 1.. the split peripherals.
+syntax = "proto3";
+
+package he.key_depth;
+
+message Request {
+  oneof request_type {
+    Start start = 1;
+    Stop stop = 2;
+  }
+}
+
+message Start {
+  uint32 interval_ms = 1;   // wanted frame interval on the USB side (clamped 16..1000, 0 = 33)
+  uint32 keepalive_ms = 2;  // stop by itself this long after the last Start (clamped 500..10000, 0 = 3000)
+}
+
+message Stop {}
+
+message Response {
+  oneof response_type {
+    StartResponse start = 1;
+    StopResponse stop = 2;
+    ErrorResponse error = 3;
+  }
+}
+
+message StartResponse {
+  uint32 interval_ms = 1;         // interval used on the USB side
+  uint32 keys = 2;                // keys on the USB side
+  uint32 remote_interval_ms = 3;  // interval asked of the split peripherals (0 = not a split central)
+}
+
+message StopResponse {}
+
+message ErrorResponse {
+  string message = 1;
+}
+
+message Notification {
+  oneof notification_type {
+    Frame frame = 1;
+  }
+}
+
+message Frame {
+  uint32 source = 1;
+  uint32 seq = 2;
+  bytes depth = 3;    // one byte per key, 0 (released) .. 255 (bottomed), same scale as the actuation settings
+  bytes pressed = 4;  // bit k = key k counted as pressed (little endian, 4 bytes)
+  bytes positions = 5;       // keymap position of key k (255 = none), so a page can draw the keys on the layout
+  bytes deep_positions = 6;  // keymap position of each deep-press slot of this half (decision 218)
+}

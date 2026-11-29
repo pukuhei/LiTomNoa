@@ -1,0 +1,2 @@
+rsource "modules/zmk-driver-kscan-he/Kconfig"
+rsource "modules/litomnoa/Kconfig"

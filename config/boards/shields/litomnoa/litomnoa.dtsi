@@ -1,0 +1,122 @@
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/adc/adc.h>
+#include <dt-bindings/zmk/matrix_transform.h>
+#include "litomnoa-layouts.dtsi"
+/ {
+    chosen {
+        zmk,kscan = &kscan0;
+        zmk,physical-layout = &default_layout;
+        zmk,battery = &noa_battery;
+        zephyr,display = &oled;
+    };
+    default_transform: default_transform {
+        compatible = "zmk,matrix-transform";
+        rows = <1>;
+        columns = <56>;
+        /* Right local key k is column 25 + k (left has 21 HE + 4 gamepad keys).
+         * Row 5: left D-pad UP LEFT DOWN RIGHT, right buttons UP LEFT DOWN RIGHT. */
+        map = <
+            RC(0,0) RC(0,1) RC(0,2) RC(0,3) RC(0,4) RC(0,29) RC(0,28) RC(0,27) RC(0,26) RC(0,25)
+            RC(0,5) RC(0,6) RC(0,7) RC(0,8) RC(0,9) RC(0,34) RC(0,33) RC(0,32) RC(0,31) RC(0,30)
+            RC(0,10) RC(0,11) RC(0,12) RC(0,13) RC(0,14) RC(0,39) RC(0,38) RC(0,37) RC(0,36) RC(0,35)
+            RC(0,15) RC(0,16) RC(0,17) RC(0,18) RC(0,19) RC(0,20) RC(0,43) RC(0,42) RC(0,41) RC(0,40)
+            RC(0,21) RC(0,22) RC(0,23) RC(0,24) RC(0,44) RC(0,45) RC(0,46) RC(0,47)
+            /* decision 218: deep-press slots. Left 0..3 = left columns 48..51, right 0..3 = right local 27..30
+             * (+ col-offset 25 = 52..55). Left slot 0 starts on Q. */
+            RC(0,48) RC(0,49) RC(0,50) RC(0,51) RC(0,52) RC(0,53) RC(0,54) RC(0,55)
+        >;
+    };
+    kscan0: kscan {
+        compatible = "zmk,kscan-adc-mux";
+        select-gpios = <&gpio1 11 GPIO_ACTIVE_HIGH>, <&gpio1 12 GPIO_ACTIVE_HIGH>, <&gpio1 13 GPIO_ACTIVE_HIGH>;
+        sleep-gpios = <&gpio1 14 GPIO_ACTIVE_HIGH>;
+        wakeup-gpios = <&gpio1 15 GPIO_ACTIVE_LOW>;
+        io-channels = <&adc 1>, <&adc 4>, <&adc 5>;
+        scan-period-ms = <8>;
+        idle-scan-period-ms = <25>;  /* decision 220 (was 100, decision 017/216) */
+        idle-enter-ms = <5000>; /* provisional; decision 017 leaves this open */
+        sensor-wake-us = <200>; /* provisional: 5 us + external 47k rise */
+        settle-us = <20>;       /* provisional MUX/output settling */
+        press-threshold = <140>;
+        release-threshold = <100>;
+        debounce-ms = <8>;
+        calibration-provisional;
+    };
+    left_encoder: left_encoder {
+        compatible = "alps,ec11";
+        a-gpios = <&gpio0 15 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        b-gpios = <&gpio0 19 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        steps = <12>; /* inherited provisional EC12 detent/pulse count */
+        status = "disabled";
+    };
+    right_encoder: right_encoder {
+        compatible = "alps,ec11";
+        a-gpios = <&gpio0 15 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        b-gpios = <&gpio0 19 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        steps = <12>;
+        status = "disabled";
+    };
+    sensors: sensors {
+        compatible = "zmk,keymap-sensors";
+        sensors = <&left_encoder &right_encoder>;
+        triggers-per-rotation = <10>;
+    };
+    noa_battery: battery {
+        compatible = "litomnoa,battery-voltage-divider";
+        io-channels = <&adc 0>;
+        output-ohms = <470000>;
+        full-ohms = <1470000>;
+        /* Decision 236 (replaces 235's 0..100 % table): Ni-MH spends most of its charge on a flat ~1.2-1.35 V,
+         * so a percentage says little. Four stages instead, FULL / HALF / LOW / SWAP.
+         * THE ONE PLACE TO TUNE: stage-mv are the lower edges (smoothed cell voltage, mV) of FULL, HALF and
+         * LOW; below the last is SWAP (the boost module stops at about 1.1 V, BU4211G). Provisional values
+         * from the 2026-11-28 investigation; set them from the voltages the left OLED shows over a cell.
+         * stage-level is what the PC and the right OLED get as the battery level for each stage. */
+        stage-mv = <1360 1305 1245>;
+        stage-level = <100 60 30 10>;
+    };
+    noa_wake: wake {
+        compatible = "litomnoa,wake";
+        encoder-gpios = <&gpio0 15 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>,
+                        <&gpio0 19 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+    };
+};
+/* ZMK v0.4 xiao_ble//zmk adds the stock XIAO divider (AIN7, P0.14) on ADC
+ * channel 0. LiTomNoa measures the cells with noa_battery under the shared ADC
+ * lock (decision 022), so keep the stock node off (decision 201). */
+&vbatt { status = "disabled"; };
+
+&adc {
+    status = "okay";
+    #address-cells = <1>;
+    #size-cells = <0>;
+    channel@1 {
+        reg = <1>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN1>;
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <0>;
+    };
+    channel@4 {
+        reg = <4>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN4>;
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <0>;
+    };
+    channel@5 {
+        reg = <5>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN5>;
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <0>;
+    };
+};
+&xiao_serial { status = "disabled"; };
+&uart0 { status = "disabled"; };

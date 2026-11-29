@@ -1,0 +1,6 @@
+# nanopb sizes for key_depth.proto
+he.key_depth.ErrorResponse.message max_size:48
+he.key_depth.Frame.depth max_size:32
+he.key_depth.Frame.pressed max_size:4
+he.key_depth.Frame.positions max_size:32
+he.key_depth.Frame.deep_positions max_size:4

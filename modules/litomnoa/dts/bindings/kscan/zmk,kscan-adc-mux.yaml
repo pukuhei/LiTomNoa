@@ -1,0 +1,107 @@
+# Copyright (c) 2026 gohanda11; LiTomNoa adaptations
+# SPDX-License-Identifier: MIT
+description: SC4823 pulsed-sleep ADC/MUX ordinary-key scanner
+compatible: "zmk,kscan-adc-mux"
+include: kscan.yaml
+properties:
+  select-gpios:
+    type: phandle-array
+    required: true
+  sleep-gpios:
+    type: phandle-array
+    required: true
+    description: Active HIGH SLEEP, low only inside a guarded scan transaction.
+  wakeup-gpios:
+    type: phandle-array
+    required: true
+    description: Active LOW AWAKE, external pull-up, always an input.
+  io-channels:
+    type: phandle-array
+    required: true
+  num-keys:
+    type: int
+    required: true
+  mux-key-indices:
+    type: array
+    required: true
+  rest-mv:
+    type: array
+    required: true
+    description: Measured released voltages in local key index order.
+  bottom-mv:
+    type: array
+    required: true
+    description: Measured fully pressed voltages, less than rest-mv.
+  calibration-provisional:
+    type: boolean
+    description: Values are unmeasured bring-up assumptions.
+  scan-period-ms:
+    type: int
+    default: 8
+  idle-scan-period-ms:
+    type: int
+    default: 100
+  idle-enter-ms:
+    type: int
+    default: 5000
+  sensor-wake-us:
+    type: int
+    default: 200
+  settle-us:
+    type: int
+    default: 20
+  press-threshold:
+    type: int
+    default: 140
+  release-threshold:
+    type: int
+    default: 100
+  debounce-ms:
+    type: int
+    default: 8
+  deep-keys:
+    type: array
+    description: |
+      Decision 218: deep-press slots (up to 4). Element i is the local HE key index of slot i at start-up
+      (255 = none); the runtime settings deep_key_0..3 replace it. A key in a slot holds back its normal action
+      until it is clear: released before the deep point -> a tap of the key; reaching deep-threshold -> matrix
+      column deep-column-base + i is pressed instead; held for deep-hold-ms without going deep -> the key is
+      pressed as usual (so holding still repeats).
+  deep-column-base:
+    type: int
+    default: 255
+    description: Local matrix column of slot 0 (slot i = base + i; must be in the matrix transform).
+  deep-threshold:
+    type: int
+    default: 230
+    description: Deep point on the 0 (released) .. 255 (bottomed) scale; kept at least press + 10.
+  deep-hold-ms:
+    type: int
+    default: 300
+    description: Hold time after which the normal key is pressed if the deep point was not reached.
+  gamepad-gpios:
+    type: phandle-array
+    description: |
+      v0.9 left: active LOW direct buttons with external 47k pull-ups, polled once
+      per scan frame. Reported as key indices num-keys, num-keys+1, ...
+  gamepad-adc-count:
+    type: int
+    default: 0
+    description: |
+      v0.9 right: number of MUX inputs that each carry two resistor-coded buttons.
+      mux-key-indices value num-keys + j selects pair j. Pair j reports keys
+      num-keys + len(gamepad-gpios) + 2j (47k branch) and +1 (100k branch).
+  gamepad-adc-permille:
+    type: array
+    default: [452, 590, 840]
+    description: |
+      Upper bounds of "both", "47k only" and "100k only" as 1/1000 of the open
+      (pull-up) reading. Nominal 405 / 500 / 680 / 1000 (INPUT-DESIGN.md).
+  gamepad-floor-permille:
+    type: int
+    default: 300
+    description: Readings below this fraction of the open level are rejected.
+  gamepad-open-min-mv:
+    type: int
+    default: 2900
+    description: A pair reading at or above this updates the open (VDD) reference.

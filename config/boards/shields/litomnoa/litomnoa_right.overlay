@@ -1,0 +1,139 @@
+#include <input/processors.dtsi>
+#include <dt-bindings/zmk/input_transform.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include "litomnoa.dtsi"
+
+&kscan0 {
+    /* Decision 218: 4 deep-press slots at local columns 27..30 (positions 52..55 with col-offset 25), all off
+     * at start-up; the keys are runtime settings (deep_key_0..3). Local 23..26 are left free: they would be
+     * positions 48..51, the left's slots. */
+    deep-keys = <255 255 255 255>;
+    deep-column-base = <27>;
+    num-keys = <19>;
+    mux-key-indices = <
+        255 255 255
+        0 5 10
+        1 6 11
+        2 7 12
+        3 8 13
+        4 9 14
+        15 16 19
+        20 17 18
+    >;
+    /* v0.9 gamepad buttons: 6C = UP(47k)/LEFT(100k) -> keys 19/20,
+     * 7A = DOWN(47k)/RIGHT(100k) -> keys 21/22. */
+    gamepad-adc-count = <2>;
+    rest-mv = <2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970 2970>;
+    bottom-mv = <750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750 750>;
+};
+&right_encoder { status = "okay"; };
+&default_transform { col-offset = <25>; }; /* left: 21 HE + 4 gamepad */
+&noa_wake { motion-gpios = <&gpio1 1 GPIO_ACTIVE_LOW>; };
+/ { trackball_listener: trackball_listener { compatible = "zmk,input-listener"; device = <&trackball>; }; };
+// XIAO Plus extra pins from the schematic:
+// REA0=D11(P0.15), REA1=D12(P0.19), MOTION=D13(P1.01),
+// SDIO=D14(P0.09), SCLK=D15(P0.10), CS=D16(P0.31).
+
+// PMW3610設定 - SPI1を使用
+&spi1 {
+    status = "okay";
+    cs-gpios = <&gpio0 31 GPIO_ACTIVE_LOW>;
+    pinctrl-0 = <&spi1_default>;
+    pinctrl-1 = <&spi1_sleep>;
+    pinctrl-names = "default", "sleep";
+    compatible = "nordic,nrf-spim";
+
+    trackball: pd@0 {
+        status = "okay";
+        compatible = "cormoran,pmw3610";
+        reg = <0>;
+        settings-id = "trackball"; /* Studioの設定のキー（cpi@trackball など）。決定207 */
+        spi-max-frequency = <2000000>;
+        irq-gpios = <&gpio1 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+        cpi = <600>;
+        evt-type = <INPUT_EV_REL>;
+        x-input-code = <INPUT_REL_X>;
+        y-input-code = <INPUT_REL_Y>;
+    };
+};
+
+&trackball_listener {
+    status = "okay";
+    input-processors = <&mouse_runtime_input_processor>;
+
+    scroll {
+        layers = <2>;
+        input-processors = <&zip_xy_transform (INPUT_TRANSFORM_Y_INVERT)>, <&zip_xy_scaler 1 16>, <&zip_xy_to_scroll_mapper>, <&scroll_runtime_input_processor>;
+    };
+};
+
+// 右手OLED用I2C設定
+&pinctrl {
+    i2c0_default: i2c0_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 5)>;
+        };
+    };
+
+    i2c0_sleep: i2c0_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 5)>;
+            low-power-enable;
+        };
+    };
+};
+
+// SPI設定 (PMW3610用) - SPI1を使用してI2C0との競合を回避
+&pinctrl {
+    spi1_default: spi1_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 10)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 9)>,
+                <NRF_PSEL(SPIM_MISO, 0, 9)>;
+        };
+    };
+
+    spi1_sleep: spi1_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 10)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 9)>,
+                <NRF_PSEL(SPIM_MISO, 0, 9)>;
+            low-power-enable;
+        };
+    };
+};
+
+// xiao_ble board enables i2c1 by default on D4/D5, but SPIM1 and TWI1 share
+// the same nRF peripheral instance. Right half uses SPI1 for PMW3610, so keep
+// the OLED on I2C0 and disable I2C1.
+&i2c1 {
+    status = "disabled";
+};
+
+&i2c0 {
+    status = "okay";
+    compatible = "nordic,nrf-twi";
+    pinctrl-0 = <&i2c0_default>;
+    pinctrl-1 = <&i2c0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <100000>;
+
+    oled: ssd1306@3c {
+        compatible = "solomon,ssd1306fb";
+        reg = <0x3c>;
+        width = <128>;
+        height = <32>;
+        segment-offset = <0>;
+        page-offset = <0>;
+        display-offset = <0>;
+        multiplex-ratio = <31>;
+        com-sequential;
+        inversion-on;
+        prechargep = <0x22>;
+    };
+};
+
+&xiao_serial { status = "disabled"; };
+&uart0 { status = "disabled";};

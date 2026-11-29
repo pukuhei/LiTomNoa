@@ -1,0 +1,18 @@
+&keymap {
+    NUM {
+        bindings = <
+            &kp GRAVE  &kp NUMBER_7  &kp NUMBER_8  &kp LG(LS(NUMBER_4))  &kp PLUS  &kp BACKSLASH  &kp NUMBER_7  &kp NUMBER_8  &kp NUMBER_9  &kp SEMICOLON
+            &kp SLASH  &kp NUMBER_4  &kp NUMBER_5  &kp NUMBER_6  &kp ASTERISK  &kp EXCLAMATION  &kp NUMBER_4  &kp NUMBER_5  &kp NUMBER_6  &kp SQT
+            &mt LEFT_SHIFT NUMBER_0  &kp NUMBER_1  &kp NUMBER_2  &kp NUMBER_3  &kp PERIOD  &kp NUMBER_0  &kp NUMBER_1  &kp NUMBER_2  &kp NUMBER_3  &kp EQUAL
+            &trans  &trans  &trans  &trans  &trans  &mo 5  &trans  &kp LEFT_SHIFT  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            /* decision 218: deep-press slots: left 1..4, right 1..4 */
+            &trans &trans &trans &trans  &trans &trans &trans &trans
+        >;
+
+        sensor-bindings = <
+            &tab_slide
+            &scroll_up_down
+        >;
+    };
+};

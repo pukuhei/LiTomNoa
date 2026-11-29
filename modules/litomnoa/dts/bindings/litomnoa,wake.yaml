@@ -1,0 +1,9 @@
+description: LiTomNoa nRF52840 System OFF encoder and PMW3610 SENSE preparation
+compatible: "litomnoa,wake"
+include: base.yaml
+properties:
+  encoder-gpios:
+    type: phandle-array
+    required: true
+  motion-gpios:
+    type: phandle-array

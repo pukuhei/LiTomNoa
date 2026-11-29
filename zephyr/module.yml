@@ -1,0 +1,8 @@
+name: litomnoa-config
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    board_root: config
+    dts_root: modules/litomnoa
+    snippet_root: .

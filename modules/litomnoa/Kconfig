@@ -1,0 +1,53 @@
+config LITOM_PREFER_USB_ENDPOINT_ON_READY
+    bool "Prefer USB endpoint when USB HID is ready"
+    depends on ZMK_USB && ZMK_BLE
+    help
+      Switch the selected ZMK output endpoint back to USB whenever the USB HID
+      endpoint becomes ready. This keeps BLE enabled for split transport while
+      making host input prefer USB when a cable is connected.
+
+config LITOM_AUTO_MOUSE_LAYER
+    bool "LiTom trackball auto mouse layer"
+    depends on INPUT
+    help
+      Activate a temporary mouse layer from trackball movement without using
+      the generic temp-layer input processor.
+
+if LITOM_AUTO_MOUSE_LAYER
+
+config LITOM_AUTO_MOUSE_LAYER_TARGET
+    int "Auto mouse layer index"
+    default 1
+
+config LITOM_AUTO_MOUSE_LAYER_SCROLL
+    int "Scroll layer index that pauses auto mouse layer deactivation"
+    default 2
+
+config LITOM_AUTO_MOUSE_LAYER_TIMEOUT_MS
+    int "Auto mouse layer timeout in milliseconds"
+    default 400
+
+module = LITOM_AUTO_MOUSE_LAYER
+module-str = litom_auto_mouse_layer
+source "${ZEPHYR_BASE}/subsys/logging/Kconfig.template.log_config"
+
+endif
+
+
+config LITOMNOA_BATTERY
+    bool
+    default y if DT_HAS_LITOMNOA_BATTERY_VOLTAGE_DIVIDER_ENABLED
+    select ADC
+    select SENSOR
+    select ZMK_BATTERY
+
+config LITOMNOA_BATTERY_OLED
+    bool "Show the cell stage and voltage on the peripheral OLED (decision 236)"
+    default y if LITOMNOA_BATTERY && ZMK_DISPLAY && !ZMK_SPLIT_ROLE_CENTRAL
+
+config LITOMNOA_DEBUG_FAULT
+    bool "Debug only: keep fatal/stall records across a warm reboot"
+    select REBOOT
+    select THREAD_NAME
+    help
+      Debug builds only (2026-11-20 trackball freeze). Never enable in release UF2s.

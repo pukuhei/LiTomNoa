@@ -1,0 +1,62 @@
+# ZMK v0.4（cormoran main+dya、Zephyr 4.1 / LVGL 9）。決定201。
+# 中身はLiTomのZMK v0.4（AI利用枠の版、2026-10-22）の west.yml に合わせ、全部SHAで固定した。
+# 各revisionの後ろは、そのコミットがあるブランチとコミット日（2026-11-19にgit ls-remote・gh apiで確認）。
+# 版を上げるときは、全部の revision をそろえて SHA で固定し直す。
+manifest:
+  version: 1.2
+  defaults:
+    remote: cormoran
+  remotes:
+    - name: cormoran
+      url-base: https://github.com/cormoran
+    - name: pukuhei
+      url-base: https://github.com/pukuhei
+  projects:
+    - name: zmk
+      revision: e5c9b6915b56801193e359dd9bad4a167ce0d1b8 # main+dya (2026-07-25)
+      clone-depth: 1
+      import:
+        file: app/west.yml
+    - name: zephyr
+      revision: 63363d92c475ad203b35e9047cef7ecd8706a6fc # v4.1.0+zmk-fixes+nrf-half-duplex-uart (2026-10-03)
+      clone-depth: 1
+      import:
+        name-blocklist:
+          - ci-tools
+          - hal_altera
+          - hal_cypress
+          - hal_infineon
+          - hal_microchip
+          - hal_nxp
+          - hal_openisa
+          - hal_xtensa
+          - hal_st
+          - hal_ti
+          - loramac-node
+          - mcuboot
+          - mcumgr
+          - net-tools
+          - openthread
+          - edtt
+          - trusted-firmware-m
+    - name: zmk-driver-pmw3610-with-custom-studio-rpc
+      revision: 5c34ea0eec246a1c986111417cd779b53144629a # main (2026-07-22)
+    - name: zmk-feature-custom-settings
+      revision: c6a7fef3a3be3d3ace5de9a4b0628c6418cd1f3f # main (2026-07-22)
+    - name: zmk-module-ble-management
+      revision: 57738cc4fc6ba80e82a7ac57741a0339cb186cd4 # main (2026-07-05)
+    - name: zmk-module-battery-history
+      revision: 307755dd2ad4d320e14de162e8e5ef018f29d929 # main (2026-02-24)
+    - name: zmk-module-settings-rpc
+      revision: 78f86df9e6c5edaf57bef3ccbd7f360cfdf49291 # main (2026-07-06)
+    - name: zmk-module-runtime-input-processor
+      revision: decf628d7ce5ed95b520c650824c28ea9de649c1 # main (2026-09-27)
+    - name: zmk-behavior-runtime-sensor-rotate
+      revision: 8b1125ed676c1f5e14145d217984f33d0ebdcef4 # main (2026-07-05)
+    - name: zmk-feature-runtime-macro
+      revision: 38530962eb7061b60efcb98e84585cfb1f0cb6de # main (2026-07-18)。決定219
+    - name: zmk-tom-oled
+      remote: pukuhei
+      revision: a1212f53eefb611b83ea350460e765506bde0586 # feature/agent-quota (2026-10-22)
+  self:
+    path: config

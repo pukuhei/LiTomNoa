@@ -1,0 +1,18 @@
+&keymap {
+    ARROW {
+        bindings = <
+            &kp GRAVE  &kp LC(LS(TAB))  &kp LG(RIGHT)  &kp NUMBER_9  &kp NUMBER_0  &none  &kp RC(LEFT_ARROW)  &kp UP_ARROW  &kp RC(RIGHT_ARROW)  &kp LG(P)
+            &kp TAB  &kp LA(LG(LEFT_ARROW))  &kp LG(LEFT)  &kp LG(LA(RIGHT_ARROW))  &kp LEFT_BRACKET  &none  &kp LEFT_ARROW  &kp DOWN_ARROW  &kp RIGHT_ARROW  &kp LG(K)
+            &kp LCMD  &kp LG(LS(LEFT_ARROW))  &trans  &kp LG(LS(RIGHT_ARROW))  &kp RIGHT_BRACKET  &none  &trans  &kp LC(UP_ARROW)  &trans  &kp LG(L)
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            /* decision 218: deep-press slots: left 1..4, right 1..4 */
+            &trans &trans &trans &trans  &trans &trans &trans &trans
+        >;
+
+        sensor-bindings = <
+            &tab_slide
+            &scroll_up_down
+        >;
+    };
+};

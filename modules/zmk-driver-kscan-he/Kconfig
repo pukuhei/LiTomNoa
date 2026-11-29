@@ -1,0 +1,73 @@
+# Copyright (c) 2026 gohanda11
+# SPDX-License-Identifier: MIT
+config ZMK_KSCAN_ADC_MUX
+    bool
+    default y if DT_HAS_ZMK_KSCAN_ADC_MUX_ENABLED
+    select ADC
+    select GPIO
+    select PM_DEVICE
+
+config LITOMNOA_HE_DIAGNOSTICS
+    bool "Log every key VOUT in mV (USB diagnostic build)"
+    default n
+    depends on ZMK_KSCAN_ADC_MUX
+    help
+      Emit one complete raw frame each 500 ms; does not infer polarity or
+      calibrate automatically. USB logging changes power/timing measurements.
+
+config LITOMNOA_HE_TRACE
+    bool "Timing trace of every key on its way (USB log build only)"
+    default n
+    depends on ZMK_KSCAN_ADC_MUX
+    help
+      Logs when a key became a candidate and was decided in the scan, when its position event ran,
+      when keys of the other half arrived, activity state, wake messages and trackball pauses.
+
+config LITOMNOA_HE_CUSTOM_SETTINGS
+    bool "Actuation point (press/release thresholds) as custom settings (decision 208)"
+    default y if ZMK_CUSTOM_SETTINGS
+    depends on ZMK_KSCAN_ADC_MUX && ZMK_CUSTOM_SETTINGS
+    help
+      Registers litomnoa__he press_threshold / release_threshold (0..255) with
+      zmk-feature-custom-settings so they can be changed at runtime from the web UI.
+
+config LITOMNOA_HE_WAKE_PEER
+    bool "Keep the other half's key scan fast while this half is used (decision 220)"
+    default y if ZMK_SPLIT && ZMK_SPLIT_RELAY_EVENT
+    depends on ZMK_KSCAN_ADC_MUX
+    help
+      On the central: a key press, knob turn or pointer move here keeps the local scan at the
+      active rate and, at most once a second, tells the peripheral over the split relay (event
+      "hwk") to stay at its active rate for the next few seconds, so its first key after using
+      only this half (for example Cmd+C after selecting with the trackball) is not delayed by
+      the idle scan period.
+
+config LITOMNOA_HE_DEEP_CROSS_ORDER
+    bool "Keep typing order across the halves for deep-press keys (decision 229)"
+    default y if ZMK_SPLIT_ROLE_CENTRAL
+    depends on ZMK_KSCAN_ADC_MUX
+    help
+      On the central: when a key press of the other half arrives while a deep-press key of this half is
+      still undecided, hold that key, send the deep-press key as a light press first, then let the held
+      key (and anything from the other half that came meanwhile) go on in its order.
+
+config LITOMNOA_HE_CROSS_WAIT_MS
+    int "Hold this half's key presses this long so earlier keys of the other half go first (decision 232)"
+    default 10
+    range 0 30
+    depends on LITOMNOA_HE_DEEP_CROSS_ORDER
+    help
+      Keys of the other half reach the central about 0-8 ms later over the split link. A local press is
+      held this long; a key of the other half that arrives meanwhile goes before the local presses newer
+      than its estimated press time (arrival minus this). 0 turns it off.
+
+config LITOMNOA_HE_DEPTH_STREAM
+    bool "Live key depth for a browser meter (decision 215)"
+    default y if ZMK_STUDIO || ZMK_SPLIT_RELAY_EVENT
+    depends on ZMK_KSCAN_ADC_MUX
+    help
+      On the Studio central: the custom Studio RPC subsystem he__key_depth, which sends every
+      key's depth (0..255) as notifications while a page keeps asking (about 30 Hz over USB).
+      On a split peripheral: sends its frames to the central over the split relay (at most
+      20 Hz) while the central asks. Nothing runs until a page asks; it stops by itself after
+      the keep-alive (3 s by default).

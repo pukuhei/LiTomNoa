@@ -1,0 +1,7 @@
+file_format: "1"
+id: litomnoa
+name: LiTomNoa
+type: shield
+requires: [seeed_xiao]
+features: [keys, encoder, pointer, display, studio]
+siblings: [litomnoa_left, litomnoa_right]

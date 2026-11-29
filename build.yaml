@@ -1,0 +1,26 @@
+# GitHub Actions で作る UF2 の一覧（ZMK の build-user-config）。
+# 左右は、実測の較正（calibration/*.overlay）を付けてビルドする。手元の build-v04.sh と同じ。
+---
+include:
+  - board: xiao_ble//zmk
+    shield: litomnoa_left tom_oled tom_oled_180
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/left-calibration.overlay
+    artifact-name: litomnoa-left
+  - board: xiao_ble//zmk
+    shield: litomnoa_right tom_oled
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/right-calibration.overlay
+    artifact-name: litomnoa-right
+  - board: xiao_ble//zmk
+    shield: litomnoa_left tom_oled tom_oled_180
+    snippet: litomnoa-diagnostic
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/left-calibration.overlay
+    artifact-name: litomnoa-left-diagnostic
+  - board: xiao_ble//zmk
+    shield: litomnoa_right tom_oled
+    snippet: litomnoa-diagnostic
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/right-calibration.overlay
+    artifact-name: litomnoa-right-diagnostic
+  - board: xiao_ble//zmk
+    shield: settings_reset
+    artifact-name: litomnoa-settings-reset

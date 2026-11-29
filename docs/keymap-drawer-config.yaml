@@ -1,0 +1,7 @@
+# keymap-drawer の表示名（scripts/draw_keymap.py が読む）
+parse_config:
+  raw_binding_map:
+    "&mkp MB1": "L click"
+    "&mkp MB2": "R click"
+    "&mkp MB3": "M click"
+    "&studio_unlock": "Studio unlock"

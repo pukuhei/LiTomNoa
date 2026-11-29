@@ -1,0 +1,25 @@
+description: AAA divider, no SAADC BURST (nRF52840 erratum 212)
+compatible: "litomnoa,battery-voltage-divider"
+include: sensor-device.yaml
+properties:
+  io-channels:
+    type: phandle-array
+    required: true
+  output-ohms:
+    type: int
+    required: true
+  full-ohms:
+    type: int
+    required: true
+  stage-mv:
+    type: array
+    required: true
+    description: |
+      Decision 236: lower edges (mV, smoothed cell voltage) of the stages FULL, HALF, LOW, in that order.
+      Below the last one is SWAP. Descending.
+  stage-level:
+    type: array
+    required: true
+    description: |
+      Decision 236: the level sent for each stage (FULL, HALF, LOW, SWAP) as the battery percentage
+      (BAS, the central's OLED, the PC). One more entry than stage-mv.

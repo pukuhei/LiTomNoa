@@ -1,0 +1,18 @@
+&keymap {
+    FUNCTION {
+        bindings = <
+            &trans  &trans  &trans  &trans  &trans  &kp F1  &kp F2  &kp F3  &kp F4  &kp F5
+            &trans  &trans  &trans  &trans  &trans  &kp F6  &kp F7  &kp F8  &kp F9  &kp F10
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &kp F11
+            &trans  &trans  &trans  &trans  &trans  &kp LG(SPACE)  &trans  &trans  &trans  &kp F12
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            /* decision 218: deep-press slots: left 1..4, right 1..4 */
+            &trans &trans &trans &trans  &trans &trans &trans &trans
+        >;
+
+        sensor-bindings = <
+            &tab_slide
+            &scroll_up_down
+        >;
+    };
+};

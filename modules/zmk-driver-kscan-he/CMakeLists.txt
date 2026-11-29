@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+if(CONFIG_ZMK_KSCAN_ADC_MUX)
+  zephyr_library_named(kscan_adc_mux)
+  zephyr_include_directories(include ../litomnoa/include)
+  zephyr_library_sources(src/kscan_adc_mux.c)
+  # Uses ZMK headers (zmk/*.h), so it goes into app (same rule as modules/litomnoa, decision 201).
+  target_sources_ifdef(CONFIG_LITOMNOA_HE_CUSTOM_SETTINGS app PRIVATE src/he_settings.c)
+  # Debug only: timing trace (listed first so it sees every event before the others capture it).
+  if(CONFIG_LITOMNOA_HE_TRACE)
+    target_sources(app PRIVATE src/he_trace.c)
+    target_include_directories(app PRIVATE include)
+  endif()
+  # Decision 229: typing order across the halves for deep-press keys.
+  if(CONFIG_LITOMNOA_HE_DEEP_CROSS_ORDER)
+    target_sources(app PRIVATE src/he_deep_order.c)
+    target_include_directories(app PRIVATE include)
+  endif()
+  # Decision 220: wake the other half's scan while this half is used.
+  if(CONFIG_LITOMNOA_HE_WAKE_PEER)
+    target_sources(app PRIVATE src/he_wake.c)
+    target_include_directories(app PRIVATE include)
+  endif()
+  # Decision 215: live key depth. The proto is only needed where Studio runs (the central).
+  if(CONFIG_LITOMNOA_HE_DEPTH_STREAM)
+    target_sources(app PRIVATE src/he_depth.c)
+    target_include_directories(app PRIVATE include)
+    if(CONFIG_ZMK_STUDIO)
+      list(APPEND CMAKE_MODULE_PATH ${ZEPHYR_BASE}/modules/nanopb)
+      include(nanopb)
+      set(NANOPB_GENERATE_CPP_APPEND_PATH TRUE)
+      set(NANOPB_GENERATE_CPP_STANDALONE OFF)
+      zephyr_library_named(he_key_depth_proto)
+      nanopb_generate_cpp(proto_srcs proto_hdrs RELPATH ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/proto/he/key_depth.proto)
+      target_include_directories(he_key_depth_proto PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+      target_sources(he_key_depth_proto PRIVATE ${proto_srcs} ${proto_hdrs})
+      target_include_directories(app PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/proto)
+      add_dependencies(app he_key_depth_proto)
+    endif()
+  endif()
+endif()

@@ -1,0 +1,5 @@
+config SHIELD_LITOMNOA_LEFT
+    def_bool $(shields_list_contains,litomnoa_left)
+
+config SHIELD_LITOMNOA_RIGHT
+    def_bool $(shields_list_contains,litomnoa_right)

@@ -1,0 +1,18 @@
+&keymap {
+    BT {
+        bindings = <
+            &kp LG(Q)  &kp LC(W)  &out OUT_USB  &out OUT_BLE  &out OUT_TOG  &bt BT_PRV  &bt BT_NXT  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4
+            &kp LG(LS(Z))  &trans  &kp LC(C)  &trans  &trans  &oled_mode  &trans  &trans  &trans  &trans
+            &kp LG(Z)  &kp LG(X)  &kp LG(C)  &kp LG(V)  &trans  &trans  &trans  &trans  &trans  &trans
+            &studio_unlock  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            /* decision 218: deep-press slots: left 1..4, right 1..4 */
+            &trans &trans &trans &trans  &trans &trans &trans &trans
+        >;
+
+        sensor-bindings = <
+            &tab_slide
+            &scroll_up_down
+        >;
+    };
+};

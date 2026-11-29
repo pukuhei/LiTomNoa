@@ -1,0 +1,36 @@
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <input/processors/runtime-input-processor.dtsi>
+
+/* 決定221：スクロールの量。右手の overlay の 1/16（zip_xy_scaler）に、runtime-input-processor の初めの値 1/60 が重なって
+ * 1/960 になり、ほとんど動かなかった（ユーザー 2026-11-23）。部品の側は 1/1 にして、合計 1/16（CPI 600 で
+ * 1インチ約37段）。細かい調整は Studio の cormoran_rip の画面で倍率を変える。 */
+&scroll_runtime_input_processor {
+    scale-multiplier = <1>;
+    scale-divisor = <1>;
+};
+
+#include <behaviors/runtime-sensor-rotate.dtsi>
+#include <behaviors/runtime_macro.dtsi>
+
+#undef ZMK_POINTING_DEFAULT_SCRL_VAL
+#define ZMK_POINTING_DEFAULT_SCRL_VAL 80
+
+/ {
+    keymap: keymap {
+        compatible = "zmk,keymap";
+    };
+};
+
+#include "keymap/sensors.dtsi"
+#include "keymap/layers/default.dtsi"
+#include "keymap/layers/mouse.dtsi"
+#include "keymap/layers/scroll.dtsi"
+#include "keymap/layers/arrow.dtsi"
+#include "keymap/layers/num.dtsi"
+#include "keymap/layers/function.dtsi"
+#include "keymap/layers/bluetooth.dtsi"

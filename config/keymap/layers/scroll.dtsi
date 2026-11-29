@@ -1,0 +1,18 @@
+&keymap {
+    SCROLL {
+        bindings = <
+            &kp ESCAPE  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &kp F12  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &kp F12  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+            /* decision 218: deep-press slots: left 1..4, right 1..4 */
+            &trans &trans &trans &trans  &trans &trans &trans &trans
+        >;
+
+        sensor-bindings = <
+            &tab_slide
+            &scroll_up_down
+        >;
+    };
+};
