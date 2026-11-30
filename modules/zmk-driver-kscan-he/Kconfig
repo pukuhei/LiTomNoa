@@ -71,3 +71,49 @@ config LITOMNOA_HE_DEPTH_STREAM
       On a split peripheral: sends its frames to the central over the split relay (at most
       20 Hz) while the central asks. Nothing runs until a page asks; it stops by itself after
       the keep-alive (3 s by default).
+
+config LITOMNOA_HE_REST_INIT
+    bool "Initialize: re-measure every key's released voltage from the settings page (decision 237)"
+    default y if ZMK_STUDIO || ZMK_SPLIT_RELAY_EVENT
+    depends on ZMK_KSCAN_ADC_MUX && SETTINGS
+    help
+      On the Studio central: the custom Studio RPC subsystem he__rest (GET / INIT / UNDO / BUILTIN). INIT averages
+      the raw voltage of every key over a short run of scan frames with the hands off and uses
+      (average - margin) as the key's rest, so the actuation points follow a switch whose released
+      voltage differs from the built-in calibration. The other half is reached over the split relay
+      (events hrc / hrr). Results are saved (settings noa_he/r, noa_he/p) and survive a reboot.
+
+if LITOMNOA_HE_REST_INIT
+
+config LITOMNOA_HE_REST_MARGIN_MV
+    int "Initialize: the new rest is this far below the averaged released voltage (mV)"
+    default 40
+    range 0 200
+    help
+      The released voltage sits this far above the rest, so ADC noise reads as position 0 instead of a shallow
+      press. 40 mV is about the gap between the 3-minute minimum and the mean measured on the left half
+      (2026-11-21, raw sigma about 5 mV): the same as the minimum the calibration used. About 7 positions of
+      the 0..255 scale on a 1.5 V span; the press point moves that much deeper.
+
+config LITOMNOA_HE_REST_FRAMES
+    int "Initialize: scan frames averaged"
+    default 64
+    range 8 250
+    help
+      About 0.5 s at the active scan rate (8 ms).
+
+config LITOMNOA_HE_REST_NOISE_MAX_MV
+    int "Initialize: a key whose samples spread more than this (mV) moved and is not updated"
+    default 150
+    range 20 600
+
+config LITOMNOA_HE_REST_MAX_DROP
+    int "Initialize: a key deeper than this position (0..255, on the scale in use) is taken as held down"
+    default 100
+    range 10 200
+    help
+      A key held past the default press point (140) is not taken as released. A key that only looks held
+      because its rest moved down (stuck "pressed") is taken when the page sends force after asking the
+      user. A rest that moved up is always accepted.
+
+endif

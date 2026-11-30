@@ -4,8 +4,8 @@
             &kp Q  &kp W  &kp E  &kp R  &kp T  &kp Y  &kp U  &kp I  &kp O  &kp P
             &kp A  &kp S  &kp D  &kp F  &kp G  &kp H  &kp J  &kp K  &kp L  &kp MINUS
             &kp Z  &kp X  &kp C  &kp V  &kp B  &kp N  &kp M  &kp COMMA  &kp DOT  &lt 2 SLASH
-            &kp LCTRL  &kp LEFT_ALT  &kp LEFT_COMMAND  &kp LEFT_SHIFT  &lt 4 SPACE  &mo 6  &kp ENTER  &lt 3 BACKSPACE  &lt 2 ESCAPE  &kp RIGHT_BRACKET
-            &kp UP_ARROW  &kp LEFT_ARROW  &kp DOWN_ARROW  &kp RIGHT_ARROW  &kp TAB  &kp SPACE  &kp BACKSPACE  &kp ENTER
+            &kp LCTRL  &kp LEFT_ALT  &kp LEFT_COMMAND  &kp LEFT_SHIFT  &lt 4 SPACE  &kp LG(SPACE)  &kp ENTER  &lt 3 BACKSPACE  &lt 2 ESCAPE  &kp RIGHT_BRACKET
+            &kp UP_ARROW  &kp LEFT_ARROW  &kp DOWN_ARROW  &kp RIGHT_ARROW  &kp TAB  &kp SPACE  &mo 6  &kp ENTER
             /* decision 218: deep-press slots: left 1..4, right 1..4 (left 1 starts on Q -> Esc) */
             &kp ESCAPE &none &none &none  &none &none &none &none
         >;

@@ -1,0 +1,8 @@
+# nanopb sizes for rest.proto (LITOMNOA_HE_REST_MAX_KEYS = 22)
+he.rest.ErrorResponse.message max_size:48
+he.rest.Result.rest max_size:44
+he.rest.Result.previous max_size:44
+he.rest.Result.released max_size:44
+he.rest.Result.bottom max_size:44
+he.rest.Result.noise max_size:22
+he.rest.Result.status max_size:22

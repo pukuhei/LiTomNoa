@@ -22,6 +22,7 @@
 #include "litomnoa_adc.h"
 #include "litomnoa_he_thresholds.h"
 #include "litomnoa_he_depth.h"
+#include "litomnoa_he_rest.h"
 LOG_MODULE_REGISTER(litomnoa_he, CONFIG_ZMK_LOG_LEVEL);
 #define N DT_INST_PROP(0, num_keys)
 #define ADC_SPEC(node, prop, idx) ADC_DT_SPEC_GET_BY_IDX(node, idx),
@@ -33,8 +34,10 @@ static const struct adc_dt_spec inputs[] = {
 static const struct gpio_dt_spec sleep_pin = GPIO_DT_SPEC_INST_GET(0, sleep_gpios);
 static const struct gpio_dt_spec awake_pin = GPIO_DT_SPEC_INST_GET(0, wakeup_gpios);
 static const uint8_t mux_map[] = DT_INST_PROP(0, mux_key_indices);
-static const uint16_t rest_mv[] = DT_INST_PROP(0, rest_mv);
+static const uint16_t rest_builtin[] = DT_INST_PROP(0, rest_mv);
 static const uint16_t bottom_mv[] = DT_INST_PROP(0, bottom_mv);
+/* Decision 237: the rest in use. Starts as the devicetree value; Initialize (src/he_rest.c) may replace it. */
+static uint16_t rest_mv[ARRAY_SIZE(rest_builtin)];
 /* Gamepad keys follow the HE keys: N.. direct GPIOs, then 2 per MUX pair
  * (47k button, 100k button). A pair is selected by mux-key-indices = N + j. */
 #define GPG DT_INST_PROP_LEN_OR(0, gamepad_gpios, 0)
@@ -48,7 +51,8 @@ static const uint16_t gp_permille[] = DT_INST_PROP(0, gamepad_adc_permille);
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1, "One scanner per MCU");
 BUILD_ASSERT(ARRAY_SIZE(select_pins) == 3 && ARRAY_SIZE(inputs) == 3);
 BUILD_ASSERT(ARRAY_SIZE(mux_map) == 24);
-BUILD_ASSERT(ARRAY_SIZE(rest_mv) == N && ARRAY_SIZE(bottom_mv) == N);
+BUILD_ASSERT(ARRAY_SIZE(rest_builtin) == N && ARRAY_SIZE(bottom_mv) == N);
+BUILD_ASSERT(N <= LITOMNOA_HE_REST_MAX_KEYS, "Initialize carries at most 22 keys per half");
 BUILD_ASSERT(DT_INST_PROP(0, sensor_wake_us) >= 5);
 BUILD_ASSERT(DT_INST_PROP(0, scan_period_ms) > 0);
 BUILD_ASSERT(DT_INST_PROP(0, idle_scan_period_ms) >= DT_INST_PROP(0, scan_period_ms));
@@ -128,6 +132,78 @@ int litomnoa_he_depth_snapshot(uint8_t *depth, uint8_t max, uint32_t *pressed) {
     k_mutex_unlock(&he_lock);
     *pressed = bits;
     return n;
+}
+
+/* ---- Decision 237: Initialize (re-measure the rest of every key) ----
+ * The scan adds every good frame's raw voltages while a collection runs; src/he_rest.c decides and saves. */
+static struct he_rest_acc rest_acc[N];
+static uint16_t rest_frames_want; /* 0 = not collecting */
+static bool rest_done;
+uint8_t litomnoa_he_rest_keys(void) { return N; }
+void litomnoa_he_rest_get(uint16_t *rest, uint16_t *bottom, uint16_t *builtin, uint8_t max) {
+    k_mutex_lock(&he_lock, K_FOREVER);
+    for (uint8_t k = 0; k < N && k < max; k++) {
+        if (rest) rest[k] = rest_mv[k];
+        if (bottom) bottom[k] = bottom_mv[k];
+        if (builtin) builtin[k] = rest_builtin[k];
+    }
+    k_mutex_unlock(&he_lock);
+}
+int litomnoa_he_rest_set(const uint16_t *rest, uint8_t n) {
+    int differ = 0;
+    k_mutex_lock(&he_lock, K_FOREVER);
+    for (uint8_t k = 0; k < N; k++) {
+        uint16_t v = k < n && he_rest_valid(rest[k], bottom_mv[k]) ? rest[k] : rest_builtin[k];
+        rest_mv[k] = v;
+        differ += v != rest_builtin[k];
+    }
+    k_mutex_unlock(&he_lock);
+    LOG_INF("HE rest set: %d of %u keys differ from the built-in calibration", differ, N);
+    return differ;
+}
+uint32_t litomnoa_he_rest_builtin_hash(void) { return he_rest_hash(rest_builtin, bottom_mv, N); }
+int litomnoa_he_rest_sample_begin(uint16_t frames) {
+    if (frames == 0) return -EINVAL;
+    int err = 0;
+    k_mutex_lock(&he_lock, K_FOREVER);
+    if (rest_frames_want) {
+        err = -EBUSY;
+    } else {
+        memset(rest_acc, 0, sizeof(rest_acc));
+        rest_done = false;
+        rest_frames_want = frames;
+    }
+    k_mutex_unlock(&he_lock);
+    return err;
+}
+int litomnoa_he_rest_sample_take(struct he_rest_acc *acc, uint8_t max) {
+    int ret;
+    k_mutex_lock(&he_lock, K_FOREVER);
+    if (!rest_frames_want) {
+        ret = -EAGAIN;
+    } else if (!rest_done) {
+        ret = 0;
+    } else {
+        memcpy(acc, rest_acc, sizeof(rest_acc[0]) * MIN((uint8_t)N, max));
+        rest_frames_want = 0;
+        rest_done = false;
+        ret = 1;
+    }
+    k_mutex_unlock(&he_lock);
+    return ret;
+}
+uint16_t litomnoa_he_rest_sample_cancel(void) {
+    k_mutex_lock(&he_lock, K_FOREVER);
+    uint16_t got = rest_frames_want ? rest_acc[0].count : 0;
+    rest_frames_want = 0;
+    rest_done = false;
+    k_mutex_unlock(&he_lock);
+    return got;
+}
+static void rest_collect(const uint16_t mv[N]) {
+    if (!rest_frames_want || rest_done) return;
+    for (uint8_t k = 0; k < N; k++) he_rest_acc_add(&rest_acc[k], mv[k]);
+    if (rest_acc[0].count >= rest_frames_want) rest_done = true;
 }
 static uint32_t awake_number(void) {
     return awake_pin.pin + (awake_pin.port == DEVICE_DT_GET(DT_NODELABEL(gpio1)) ? 32 : 0);
@@ -411,6 +487,7 @@ static void scan(struct k_work *work) {
         }
     } else {
         data.failures = 0;
+        rest_collect(mv); /* decision 237: raw voltages, only while Initialize collects */
         bool log_frame = IS_ENABLED(CONFIG_LITOMNOA_HE_DIAGNOSTICS) &&
                          now - data.last_log >= 500;
         uint8_t press_th, release_th;
@@ -574,8 +651,10 @@ static int init(const struct device *dev) {
     }
     for (uint8_t j = 0; j < GPA; j++)
         if (!seen[N + j]) return -EINVAL;
-    for (uint8_t k = 0; k < N; k++)
-        if (!seen[k] || rest_mv[k] > 3300 || rest_mv[k] <= bottom_mv[k] + 200) return -EINVAL;
+    for (uint8_t k = 0; k < N; k++) {
+        if (!seen[k] || rest_builtin[k] > 3300 || rest_builtin[k] <= bottom_mv[k] + 200) return -EINVAL;
+        rest_mv[k] = rest_builtin[k]; /* decision 237: a saved Initialize result replaces it once settings load */
+    }
     LOG_INF("HE %u keys + %u gamepad, 125/10 Hz, calibration=%s", N, GP_KEYS,
         DT_INST_PROP(0, calibration_provisional) ? "PROVISIONAL" : "measured");
     return park();
