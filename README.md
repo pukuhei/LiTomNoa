@@ -10,12 +10,10 @@
 
 ## UF2 の取り方
 
-GitHub Actions がファームウェアをビルドします。`main` に push すると、自動でビルドが始まります。
+UF2 は [Releases](https://github.com/pukuhei/LiTomNoa/releases/latest) に置いています。GitHub にログインしなくても落とせます。
 
-1. このリポジトリの **Actions** タブを開きます。
-2. いちばん上の成功した実行（✅ Build ZMK firmware）を開きます。
-3. 下の **Artifacts** の `firmware` を落とします（GitHub へのログインが要ります）。
-4. zip を開くと、次の UF2 が入っています。
+1. https://github.com/pukuhei/LiTomNoa/releases/latest を開きます。
+2. 下の **Assets** から UF2 を落とします。ふだんは左と右の2つだけを使います。
 
 | ファイル | 中身 |
 |---|---|
@@ -25,7 +23,11 @@ GitHub Actions がファームウェアをビルドします。`main` に push �
 | `litomnoa-right-diagnostic.uf2` | 右手の診断版（同上） |
 | `litomnoa-settings-reset.uf2` | 設定のリセット用 |
 
-自分でビルドしたいときは、このリポジトリを fork して **Actions → Build ZMK firmware → Run workflow** を押します。
+### ビルドのしくみ（作る人向け）
+
+- `main` などのブランチに push すると、GitHub Actions（Build ZMK firmware）がビルドします。UF2 は、その実行の **Artifacts** の `firmware` に入ります（落とすのに GitHub へのログインが要ります）。
+- `v` で始まるタグ（例：`v0.2.0`）を push すると、Release firmware の workflow（`.github/workflows/release.yml`）がビルドして、そのタグの Release に UF2 を付けます。Release の説明は `.github/release-notes.md` です。`-` の入ったタグ（例：`v0.2.0-rc1`）は、プレリリースになります。
+- 自分でビルドしたいときは、このリポジトリを fork して **Actions → Build ZMK firmware → Run workflow** を押します。
 
 ## 書き込み方
 
@@ -75,6 +77,7 @@ Bluetooth のペアリングや、保存した設定（Studio で変えたキー
 | `snippets/litomnoa-diagnostic/` | 診断版の設定 |
 | `calibration/` | 左右のキーの較正の値。作者の手元の個体で測った値です。 |
 | `build.yaml`、`.github/workflows/build.yml` | GitHub Actions のビルド |
+| `.github/workflows/release.yml`、`.github/release-notes.md` | タグを push したときに、UF2 を Release に付ける |
 
 ## キーの読み取りのドライバー
 

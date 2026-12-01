@@ -1,6 +1,11 @@
 name: Build ZMK firmware
 
-on: [push, pull_request, workflow_dispatch]
+# タグの push は release.yml がビルドするので、ここはブランチの push だけ。
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   build:

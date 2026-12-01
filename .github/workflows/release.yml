@@ -1,0 +1,44 @@
+name: Release firmware
+
+# v で始まるタグを push すると、UF2 をビルドして、そのタグの Release に付ける。
+# Release がなければ作り（説明は .github/release-notes.md）、あれば UF2 だけを差し替える。
+# 既にあるタグで作り直したいときは、Actions → Release firmware → Run workflow で、そのタグを選んで回す。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    if: github.ref_type == 'tag'
+    # ZMK 本体（config/west.yml の zmk）と同じコミットの reusable workflow を使う（build.yml と同じ）。
+    uses: cormoran/zmk/.github/workflows/build-user-config.yml@e5c9b6915b56801193e359dd9bad4a167ce0d1b8
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # build-user-config は、build.yaml の UF2 を 1 つの Artifact「firmware」にまとめる。
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: firmware
+
+      - name: Attach UF2 to the release
+        run: |
+          ls -l firmware/*.uf2
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware/*.uf2 --clobber
+          else
+            prerelease=""
+            case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+            gh release create "$TAG" firmware/*.uf2 --verify-tag --title "$TAG" \
+              --notes-file .github/release-notes.md $prerelease
+          fi
