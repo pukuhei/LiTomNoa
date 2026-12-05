@@ -41,6 +41,11 @@ config LITOMNOA_BATTERY
     select SENSOR
     select ZMK_BATTERY
 
+config LITOMNOA_BATTERY_COUNT
+    bool "Count the cell's use from time and current (decision 242, 1.5 V lithium cells)"
+    default y if LITOMNOA_BATTERY
+    depends on LITOMNOA_BATTERY && HWINFO
+
 config LITOMNOA_BATTERY_OLED
     bool "Show the cell stage and voltage on the peripheral OLED (decision 236)"
     default y if LITOMNOA_BATTERY && ZMK_DISPLAY && !ZMK_SPLIT_ROLE_CENTRAL

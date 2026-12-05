@@ -22,6 +22,7 @@
 #include <zmk/events/sensor_event.h>
 
 #include "litomnoa_he_depth.h"
+#include "he_wake_filter.h"
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -74,12 +75,16 @@ ZMK_LISTENER(he_wake_central, on_activity);
 ZMK_SUBSCRIPTION(he_wake_central, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(he_wake_central, zmk_sensor_event);
 
-/* Trackball (and any other pointer): runs on the input thread, so only the cheap part here. */
+/* Trackball (and any other pointer): runs on the input thread, so only the cheap part here.
+ * Decision 242: only real use counts (a button press, or motion adding up to about 0.2 mm within
+ * 250 ms; he_wake_filter.h). Before, every event did - also value 0 and lone jitter counts - and
+ * with the right half on USB (never asleep) that kept the left half fast and awake all night. */
+static struct he_wake_motion motion;
 static void on_input(struct input_event *evt, void *user_data) {
-    ARG_UNUSED(evt);
     ARG_UNUSED(user_data);
-    note_activity();
+    if (he_wake_input_counts(&motion, evt->type, evt->code, evt->value, k_uptime_get_32())) note_activity();
 }
+BUILD_ASSERT(HE_WAKE_EV_KEY == INPUT_EV_KEY && HE_WAKE_EV_REL == INPUT_EV_REL && INPUT_REL_Y == 1);
 INPUT_CALLBACK_DEFINE(NULL, on_input, NULL);
 
 #else /* peripheral */
@@ -129,7 +134,7 @@ static int on_wake(const zmk_event_t *eh) {
     const struct zmk_he_wake *w = as_zmk_he_wake(eh);
     if (!w || w->source == ZMK_RELAY_EVENT_SOURCE_SELF) return ZMK_EV_EVENT_BUBBLE;
     if (IS_ENABLED(CONFIG_LITOMNOA_HE_TRACE)) litomnoa_he_trace_wake(false);
-    litomnoa_he_keep_fast_at_least(w->ttl_ms);
+    litomnoa_he_keep_peer_rate_at_least(w->ttl_ms); /* decision 245: 16 ms, not 8 ms */
     keep_awake();
     return ZMK_EV_EVENT_BUBBLE;
 }

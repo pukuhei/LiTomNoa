@@ -18,6 +18,10 @@ void litomnoa_he_depth_keep_fast(uint32_t ms);
  * scan at once if it was at the idle rate. Used when the other half or the trackball is in use. */
 void litomnoa_he_keep_fast_at_least(uint32_t ms);
 
+/* Decision 245: the other half is in use ("hwk"): for at least `ms`, scan at peer-scan-period-ms instead of
+ * the idle rate (scan at once if it was at the idle rate). This half's own keys still switch to the active rate. */
+void litomnoa_he_keep_peer_rate_at_least(uint32_t ms);
+
 /* Decision 229: decide any undecided deep-press key of this half as a light press now (it is sent through
  * the kscan callback). Returns true if one was sent. */
 #include <stdbool.h>

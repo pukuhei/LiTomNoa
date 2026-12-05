@@ -34,8 +34,9 @@
         io-channels = <&adc 1>, <&adc 4>, <&adc 5>;
         scan-period-ms = <8>;
         idle-scan-period-ms = <25>;  /* decision 220 (was 100, decision 017/216) */
+        peer-scan-period-ms = <16>;  /* decision 245: only the other half in use ("hwk"); was the active 8 ms */
         idle-enter-ms = <5000>; /* provisional; decision 017 leaves this open */
-        sensor-wake-us = <200>; /* provisional: 5 us + external 47k rise */
+        sensor-wake-us = <100>; /* decision 245 (was 200): 5 us + external 47k rise; AWAKE is checked before reading */
         settle-us = <20>;       /* provisional MUX/output settling */
         press-threshold = <140>;
         release-threshold = <100>;
@@ -74,6 +75,21 @@
          * stage-level is what the PC and the right OLED get as the battery level for each stage. */
         stage-mv = <1360 1305 1245>;
         stage-level = <100 60 30 10>;
+        /* Decision 242: the cells are 1.5 V lithium AAA (600 mAh): they stay at 1.5 V until empty, so the level
+         * is counted from time and current (battery_count.c). chemistry 1 = Ni-MH, back to stage-mv above.
+         * chemistry and capacity can also be changed at runtime (custom settings litomnoa__bat).
+         * The currents are estimates from the 2026-11-28 investigation (3.3 V side); tune them from
+         * measurements or from how long a cell really lasts. */
+        chemistry = <0>;
+        count-capacity-mah = <600>;
+        count-cell-mv = <1500>;
+        count-efficiency-pct = <85>;
+        count-base-ua = <100>;      /* awake: CPU idle, BLE link, boost quiescent */
+        count-scan-ua = <16600>;    /* per key-sensor on time: 21 x 0.6 mA SC4823 + about 4 mA CPU/ADC */
+        count-oled-ua = <1400>;     /* OLED lit, contrast 16 (decision 244): ~0.4 mA controller + ~8 mA x 16/128 panel */
+        count-off-uah = <400>;      /* each System OFF: about 40 uA x 10 h */
+        count-stage-pct = [3c 1e 0a]; /* FULL >= 60 %, HALF >= 30 %, LOW >= 10 %, below = SWAP */
+        count-reset-on-power-on;
     };
     noa_wake: wake {
         compatible = "litomnoa,wake";
@@ -94,7 +110,7 @@
         reg = <1>;
         zephyr,gain = "ADC_GAIN_1_6";
         zephyr,reference = "ADC_REF_INTERNAL";
-        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 10)>; /* decision 245 (was 40) */
         zephyr,input-positive = <NRF_SAADC_AIN1>;
         zephyr,resolution = <12>;
         zephyr,oversampling = <0>;
@@ -103,7 +119,7 @@
         reg = <4>;
         zephyr,gain = "ADC_GAIN_1_6";
         zephyr,reference = "ADC_REF_INTERNAL";
-        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 10)>; /* decision 245 (was 40) */
         zephyr,input-positive = <NRF_SAADC_AIN4>;
         zephyr,resolution = <12>;
         zephyr,oversampling = <0>;
@@ -112,7 +128,7 @@
         reg = <5>;
         zephyr,gain = "ADC_GAIN_1_6";
         zephyr,reference = "ADC_REF_INTERNAL";
-        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 10)>; /* decision 245 (was 40) */
         zephyr,input-positive = <NRF_SAADC_AIN5>;
         zephyr,resolution = <12>;
         zephyr,oversampling = <0>;

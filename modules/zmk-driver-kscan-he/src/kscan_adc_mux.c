@@ -22,7 +22,10 @@
 #include "litomnoa_adc.h"
 #include "litomnoa_he_thresholds.h"
 #include "litomnoa_he_depth.h"
+#include "he_scan_rate.h"
 #include "litomnoa_he_rest.h"
+#include "he_deep_calc.h"
+#include "litomnoa_he_deep.h"
 LOG_MODULE_REGISTER(litomnoa_he, CONFIG_ZMK_LOG_LEVEL);
 #define N DT_INST_PROP(0, num_keys)
 #define ADC_SPEC(node, prop, idx) ADC_DT_SPEC_GET_BY_IDX(node, idx),
@@ -117,6 +120,26 @@ void litomnoa_he_keep_fast_at_least(uint32_t ms) {
     bool was_idle = !was_fast && k_uptime_get() - data.last_activity >= DT_INST_PROP(0, idle_enter_ms);
     if (!was_fast || (int32_t)(until - (uint32_t)atomic_get(&depth_fast_until)) > 0) {
         atomic_set(&depth_fast_until, (atomic_val_t)until);
+    }
+    if (was_idle && data.enabled && !data.suspended) k_work_reschedule(&data.work, K_NO_WAIT);
+}
+/* Decision 245: while only the other half is in use ("hwk"), scan at peer-scan-period-ms (16 ms) instead of
+ * the active rate (8 ms): half the key-sensor current of that time (the largest part of the left cell's day).
+ * Like the idle rate, the samples are taken raw and a candidate key is confirmed at the active rate, so the
+ * first key after using only the other half is late by at most one peer period. */
+BUILD_ASSERT(DT_INST_PROP(0, peer_scan_period_ms) >= DT_INST_PROP(0, scan_period_ms) &&
+             DT_INST_PROP(0, peer_scan_period_ms) <= DT_INST_PROP(0, idle_scan_period_ms));
+static atomic_t peer_until;
+static bool peer_active(void) {
+    return (int32_t)((uint32_t)atomic_get(&peer_until) - k_uptime_get_32()) > 0;
+}
+void litomnoa_he_keep_peer_rate_at_least(uint32_t ms) {
+    uint32_t until = k_uptime_get_32() + ms;
+    bool was_peer = peer_active();
+    bool was_idle = !was_peer && !depth_fast() &&
+                    k_uptime_get() - data.last_activity >= DT_INST_PROP(0, idle_enter_ms);
+    if (!was_peer || (int32_t)(until - (uint32_t)atomic_get(&peer_until)) > 0) {
+        atomic_set(&peer_until, (atomic_val_t)until);
     }
     if (was_idle && data.enabled && !data.suspended) k_work_reschedule(&data.work, K_NO_WAIT);
 }
@@ -234,6 +257,23 @@ struct deep_state {
 static struct deep_state deep[LITOMNOA_HE_DEEP_SLOTS_MAX];
 static uint8_t deep_key_of[LITOMNOA_HE_DEEP_SLOTS_MAX] = {255, 255, 255, 255};
 static int8_t deep_slot_of[N]; /* -1 = the key has no deep press; filled by deep_init/litomnoa_he_set_deep_keys */
+/* Decision 246: normal bottom (mV) of each measured key, 0 = not measured (see he_deep_calc.h). */
+static uint16_t deep_normal_mv[N];
+/* Decision 246: measuring one key's keystrokes for the settings page. While a key is measured it sends
+ * nothing to the host (normal taps and hard presses would otherwise type into the page); every keystroke's
+ * lowest filtered voltage is kept. */
+static uint8_t peak_key = 255;
+static uint16_t peak_buf[HE_DEEP_PEAKS_MAX];
+static uint8_t peak_n;
+static uint16_t peak_cur;
+static void peak_track(const struct he_key_state *s, bool changed) {
+    if (s->pressed) {
+        peak_cur = (changed || peak_cur == 0 || s->filtered_mv < peak_cur) ? s->filtered_mv : peak_cur;
+    } else if (changed && peak_cur) {
+        if (peak_n < HE_DEEP_PEAKS_MAX) peak_buf[peak_n++] = peak_cur;
+        peak_cur = 0;
+    }
+}
 static void report(uint32_t col, bool pressed) {
     if (data.callback && !IS_ENABLED(CONFIG_LITOMNOA_HE_DIAGNOSTICS)) data.callback(data.dev, 0, col, pressed);
 }
@@ -272,13 +312,13 @@ static void deep_step(uint8_t i, uint8_t k, const struct he_key_state *s, bool c
     uint8_t deep_th;
     uint16_t hold_ms;
     litomnoa_he_get_deep(&deep_th, &hold_ms);
-    deep_th = MAX(deep_th, (uint8_t)MIN(255, press_th + LITOMNOA_HE_MIN_HYSTERESIS));
     if (changed && s->pressed) {
         deep_interrupt(i);
         *d = (struct deep_state){.deferred = true, .t0 = now};
     }
     if (d->deferred && s->pressed) {
-        if (s->distance >= deep_th) {
+        /* decision 246: measured keys on their deep scale; press + 10 on the calibrated scale either way */
+        if (he_deep_reached(s->filtered_mv, s->distance, rest_mv[k], deep_normal_mv[k], deep_th, press_th)) {
             report(DEEP_COL_BASE + i, true);
             d->deep_sent = true;
             d->deferred = false;
@@ -365,6 +405,10 @@ static int awake_valid(void) {
     int active = gpio_pin_get_dt(&awake_pin);
     return active < 0 ? active : active ? -EAGAIN : 0;
 }
+/* Decision 242: total key-sensor on time (us, wraps), for counting the cell's use (battery_count.c). */
+static atomic_t scan_us_total;
+uint32_t litomnoa_he_scan_us_total(void) { return (uint32_t)atomic_get(&scan_us_total); }
+
 static int read_frame(uint16_t mv[N]) {
     /* Do not wake the sensors while another ADC user owns the peripheral. */
     int err = k_mutex_lock(&litomnoa_adc_lock, K_NO_WAIT);
@@ -405,6 +449,7 @@ static int read_frame(uint16_t mv[N]) {
 done:;
     int park_err = park();
     data.last_scan_us = k_cyc_to_us_floor32(k_cycle_get_32() - started);
+    atomic_add(&scan_us_total, (atomic_val_t)data.last_scan_us);
     k_mutex_unlock(&litomnoa_adc_lock);
     return err < 0 ? err : park_err;
 }
@@ -469,6 +514,58 @@ bool litomnoa_he_deep_decide_light(void) {
     k_mutex_unlock(&he_lock);
     return any;
 }
+/* ---- Decision 246: deep scale per key (normal bottom) and the keystroke measurement ---- */
+static int64_t peak_until;
+void litomnoa_he_deep_normal_get(uint16_t *normal, uint8_t max) {
+    k_mutex_lock(&he_lock, K_FOREVER);
+    for (uint8_t k = 0; k < MIN((uint8_t)N, max); k++) normal[k] = deep_normal_mv[k];
+    k_mutex_unlock(&he_lock);
+}
+int litomnoa_he_deep_normal_set(const uint16_t *normal, uint8_t n) {
+    int set = 0;
+    k_mutex_lock(&he_lock, K_FOREVER);
+    for (uint8_t k = 0; k < N; k++) {
+        uint16_t v = normal && k < n ? normal[k] : 0;
+        /* checked against the rest in use when judged (he_deep_pos), so a later Initialize is fine */
+        deep_normal_mv[k] = v >= HE_DEEP_LOW_MV && v < HE_REST_MAX_MV ? v : 0;
+        set += deep_normal_mv[k] != 0;
+    }
+    k_mutex_unlock(&he_lock);
+    LOG_INF("HE deep scale: %d measured keys", set);
+    return set;
+}
+int litomnoa_he_peak_begin(uint8_t key, uint32_t ttl_ms) {
+    if (key >= N) return -EINVAL;
+    k_mutex_lock(&he_lock, K_FOREVER);
+    /* Take back what the host has for this key, then measure it silently. */
+    if (HAS_DEEP && deep_slot_of[key] >= 0) {
+        deep_release_slot((uint8_t)deep_slot_of[key]);
+    } else if (data.keys[key].pressed) {
+        report(key, false);
+    }
+    peak_key = key;
+    peak_n = 0;
+    peak_cur = 0;
+    peak_until = k_uptime_get() + ttl_ms;
+    k_mutex_unlock(&he_lock);
+    return 0;
+}
+int litomnoa_he_peak_take(uint16_t *peaks, uint8_t max, uint8_t *key, bool stop, uint32_t ttl_ms) {
+    k_mutex_lock(&he_lock, K_FOREVER);
+    int n = -EAGAIN;
+    if (peak_key != 255) {
+        n = MIN(peak_n, max);
+        memcpy(peaks, peak_buf, n * sizeof(peaks[0]));
+        *key = peak_key;
+        if (stop) {
+            peak_key = 255;
+        } else {
+            peak_until = k_uptime_get() + ttl_ms;
+        }
+    }
+    k_mutex_unlock(&he_lock);
+    return n;
+}
 static void scan(struct k_work *work) {
     k_mutex_lock(&he_lock, K_FOREVER);
     if (!data.enabled || data.suspended) goto out;
@@ -496,8 +593,9 @@ static void scan(struct k_work *work) {
          * fast press at only half depth, so it crossed the press point one idle period later (up to ~300 ms).
          * At the idle rate, take the raw sample; the debounce then re-checks at the active rate (8 ms), so a
          * single noisy sample still cannot press a key. */
-        bool idle_rate = now - data.last_activity >= DT_INST_PROP(0, idle_enter_ms) && !depth_fast();
+        bool idle_rate = he_scan_raw(now - data.last_activity >= DT_INST_PROP(0, idle_enter_ms), depth_fast());
         uint8_t down[N], n_down = 0; /* decision 232: presses go out after the loop, deepest first */
+        if (peak_key != 255 && now > peak_until) peak_key = 255; /* decision 246: the page went away */
         for (uint8_t k = 0; k < N; k++) {
             struct he_key_state *s = &data.keys[k];
             if (idle_rate && s->initialized) s->filtered_mv = mv[k];
@@ -510,7 +608,9 @@ static void scan(struct k_work *work) {
                 if (changed) litomnoa_he_trace_key('K', k, s->pressed, s->distance, s->candidate_since, idle_rate);
             }
             active |= changed || s->pressed || s->candidate;
-            if (HAS_DEEP && deep_slot_of[k] >= 0)
+            if (k == peak_key)
+                peak_track(s, changed); /* decision 246: measured key, nothing to the host */
+            else if (HAS_DEEP && deep_slot_of[k] >= 0)
                 deep_step((uint8_t)deep_slot_of[k], k, s, changed, now, press_th);
             else if (changed) {
                 if (s->pressed) down[n_down++] = k; /* decision 223 (deep keys first) in report_presses */
@@ -529,8 +629,9 @@ static void scan(struct k_work *work) {
         }
     }
     if (active) data.last_activity = now;
-    uint32_t period = now - data.last_activity >= DT_INST_PROP(0, idle_enter_ms) && !depth_fast() ?
-        DT_INST_PROP(0, idle_scan_period_ms) : DT_INST_PROP(0, scan_period_ms);
+    uint32_t period = he_scan_period(now - data.last_activity >= DT_INST_PROP(0, idle_enter_ms), depth_fast(),
+                                     peer_active(), DT_INST_PROP(0, scan_period_ms),
+                                     DT_INST_PROP(0, peer_scan_period_ms), DT_INST_PROP(0, idle_scan_period_ms));
     /* Start-to-start scheduling, not scan duration + 8 ms. */
     int64_t next = MAX(now + period, k_uptime_get() + 1);
     k_work_reschedule(&data.work, K_TIMEOUT_ABS_MS(next));
@@ -625,7 +726,12 @@ static int init(const struct device *dev) {
         err = gpio_pin_configure_dt(&select_pins[i], GPIO_OUTPUT_INACTIVE);
         if (err) return err;
         /* ADC buffer is sorted by channel ID; avoid silent reordered mappings. */
-        if (inputs[i].channel_cfg.acquisition_time != ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40) ||
+        /* Decision 245 set the acquisition to 10 us (was 40); this check still required 40 and the scanner
+         * failed to start (found 2026-12-02 on the left diagnostic: "Channel 1 not configured", no keys).
+         * Accept any explicit SAADC time in microseconds up to 40 (3, 5, 10, 15, 20, 40). */
+        uint16_t acq = inputs[i].channel_cfg.acquisition_time;
+        if (ADC_ACQ_TIME_UNIT(acq) != ADC_ACQ_TIME_MICROSECONDS || ADC_ACQ_TIME_VALUE(acq) < 3 ||
+            ADC_ACQ_TIME_VALUE(acq) > 40 ||
             inputs[i].oversampling != 0 || inputs[i].resolution != 12 ||
             (i && (inputs[i].dev != inputs[0].dev || inputs[i].channel_id <= inputs[i-1].channel_id)))
             return -EINVAL;

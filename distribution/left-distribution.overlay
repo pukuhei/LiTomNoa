@@ -1,0 +1,7 @@
+/* Distribution left (2026-12-04): provisional calibration (no owner values) and NO deep-press key by default.
+ * With the provisional bottom (750 mV) an ordinary bottomed keystroke reads ~237..249 on the calibrated scale,
+ * past the deep point 230, so a default deep key (Q -> Esc) would fire on normal typing (decision 246).
+ * The owner of the unit adds deep keys on the settings page and measures them there. */
+&kscan0 {
+    deep-keys = <255 255 255 255>;
+};

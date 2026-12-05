@@ -20,6 +20,7 @@
 #include "battery_common.h"
 #include "litomnoa_adc.h"
 #include "litomnoa_battery.h"
+#include "litomnoa_battery_count.h"
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -76,6 +77,10 @@ struct litomnoa_battery_status litomnoa_battery_status_get(void) {
     return (struct litomnoa_battery_status){
         .mv = v & 0xffff, .stage = (v >> 16) & 0xff, .state = (v >> 24) & 0xff};
 }
+
+/* Decision 242: the counted remaining % for the left OLED, 255 = not counting (voltage stages). */
+static atomic_t count_pct_shown = ATOMIC_INIT(255);
+uint8_t litomnoa_battery_count_pct_shown(void) { return (uint8_t)atomic_get(&count_pct_shown); }
 
 static uint8_t stage_of(uint16_t mv, const int16_t *edges, uint8_t n) {
     for (uint8_t i = 0; i < n; i++) {
@@ -219,6 +224,28 @@ static int bvd_sample_fetch(const struct device *dev, enum sensor_channel chan) 
         if (millivolts < GAUGE_VALID_MIN_MV || millivolts > GAUGE_VALID_MAX_MV) rc = -ERANGE;
     }
 
+#if IS_ENABLED(CONFIG_LITOMNOA_BATTERY_COUNT)
+    if (litomnoa_battery_counting()) {
+        /* Decision 242: a 1.5 V lithium cell stays at 1.5 V until it is empty, so the level comes from the
+         * count of its use (battery_count.c), not from this reading. The reading is only shown on the OLED. */
+        for (int i = 0; i < 100 && !litomnoa_battery_count_ready(); i++) k_sleep(K_MSEC(10));
+        uint8_t pct;
+        uint8_t stage = litomnoa_battery_count_get(&pct);
+        /* Decision 242 (2026-12-02): send the counted percentage itself (not the stage's level), the same number the left
+         * OLED shows. */
+        uint8_t level = litomnoa_count_level(pct);
+        LOG_INF("Battery %u mV (rc %d), counted %u %% left => stage %u, level %u", millivolts, rc, pct, stage,
+                level);
+        atomic_set(&count_pct_shown, level);
+        publish(rc == 0 ? millivolts : 0, stage, LITOMNOA_BATTERY_OK);
+        drv_data->value.millivolts = rc == 0 ? millivolts : 0;
+        drv_data->value.state_of_charge = level;
+        rc = 0;
+        goto out;
+    }
+#endif
+    atomic_set(&count_pct_shown, 255);
+
     if (rc == 0) {
         uint16_t smooth;
         uint8_t stage = gauge_update(millivolts, drv_cfg->stage_mv, drv_cfg->stage_mv_size, &smooth);
@@ -241,6 +268,9 @@ static int bvd_sample_fetch(const struct device *dev, enum sensor_channel chan) 
         }
     }
 
+#if IS_ENABLED(CONFIG_LITOMNOA_BATTERY_COUNT)
+out:
+#endif
 #if DT_INST_NODE_HAS_PROP(0, power_gpios)
     // Disable power GPIO if present
     int rc2 = gpio_pin_set_dt(&drv_cfg->power, 0);

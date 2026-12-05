@@ -12,6 +12,13 @@ enum Op {
   INIT = 1;     // measure the released voltage of every key and use it as the rest (hands off!)
   UNDO = 2;     // go back to the rest used before the last INIT / UNDO / BUILTIN (pressing again redoes)
   BUILTIN = 3;  // forget the measured values and use the built-in calibration of the firmware
+  // Decision 246: the deep scale of each key (its normal bottom reads 220, the deep point stays 230).
+  DEEP_GET = 4;    // report the measured normal / hard bottoms (nothing changes)
+  PEAK_START = 5;  // measure `key`: it sends nothing to the host, every keystroke's lowest voltage is kept
+  PEAK_TAKE = 6;   // the keystrokes so far (peaks); `force` = stop measuring (else it stays on ~20 s more)
+  DEEP_SET = 7;    // use normal_mv (and keep hard_mv) for `key`; normal_mv 0 = forget the key (calibrated scale)
+  DEEP_UNDO = 8;   // go back to the deep bottoms before the last DEEP_SET / DEEP_UNDO / DEEP_CLEAR
+  DEEP_CLEAR = 9;  // forget every key (all keys back to the calibrated scale, deep point as before)
 }
 
 message Request {
@@ -19,6 +26,10 @@ message Request {
   Op op = 2;
   uint32 margin_mv = 3;  // INIT: new rest = released voltage - margin (0 = firmware default)
   bool force = 4;        // INIT: also take keys that look held down (status 2), after the user confirmed hands off
+                         // PEAK_TAKE: stop measuring
+  uint32 key = 5;        // PEAK_START / DEEP_SET: local key index
+  uint32 normal_mv = 6;  // DEEP_SET: normal bottom (lowest mV of the deepest normal keystroke), 0 = forget
+  uint32 hard_mv = 7;    // DEEP_SET: shallowest deliberate hard press (mV), kept to show the room left
 }
 
 message Response {
@@ -47,7 +58,8 @@ message Result {
   uint32 source = 1;
   uint32 seq = 2;
   Op op = 3;
-  uint32 code = 4;        // 0 ok, 1 busy, 2 timeout (no scan frames), 3 nothing to undo, 4 not split / no answer
+  uint32 code = 4;        // 0 ok, 1 busy, 2 timeout (no scan frames), 3 nothing to undo, 4 not split / no answer,
+                          // 5 invalid key or value, 6 not measuring (PEAK_TAKE)
   uint32 keys = 5;
   uint32 margin_mv = 6;
   uint32 frames = 7;      // INIT: frames averaged
@@ -59,4 +71,10 @@ message Result {
   bytes bottom = 13;      // bottomed voltage (fixed, from the calibration)
   bytes noise = 14;       // INIT: max - min of the samples in mV (255 = 255 or more)
   bytes status = 15;      // INIT: 0 updated, 1 moved, 2 held down, 3 unreadable, 4 out of range
+  // Decision 246 (deep ops; the INIT-only fields above are empty then):
+  uint32 key = 16;           // PEAK_*: the key measured
+  bytes deep_normal = 17;    // normal bottom per key in mV (0 = not measured, calibrated scale)
+  bytes deep_hard = 18;      // hard press per key in mV (0 = not measured)
+  bytes peaks = 19;          // PEAK_TAKE: lowest mV of each keystroke so far (count in `frames`)
+  bool deep_previous = 20;   // DEEP_UNDO is possible
 }

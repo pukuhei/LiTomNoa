@@ -1,6 +1,0 @@
-/* Measured SC4823 endpoints; keys in local driver index order. */
-&kscan0 {
-    /delete-property/ calibration-provisional;
-    rest-mv = <2773 2821 2913 2850 2778 2716 2696 3014 2762 2010 2785 2975 2653 2758 2673 1894 2694 2421 2635>;
-    bottom-mv = <1274 1182 1483 1135 1395 1267 1451 1412 1306 562 1560 1363 1449 1387 1290 377 1001 818 1380>;
-};

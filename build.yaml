@@ -1,25 +1,26 @@
 # GitHub Actions で作る UF2 の一覧（ZMK の build-user-config）。
-# 左右は、実測の較正（calibration/*.overlay）を付けてビルドする。手元の build-v04.sh と同じ。
+# 公開の UF2 は、作者の個体の較正の値を入れない「仮の較正」（rest 2970・bottom 750、litomnoa.dtsi の
+# calibration-provisional）でビルドする。買った人は設定ページの INITIALIZE で離した位置を合わせる。
+# 左は distribution/left-distribution.overlay で、初めから付いている深押し（Q → Esc）を外す。
+# 仮の bottom では、ふつうに底まで打つだけで深押しの線を越えるため（深押しは設定ページで付けて測る）。
 ---
 include:
   - board: xiao_ble//zmk
     shield: litomnoa_left tom_oled tom_oled_180
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/left-calibration.overlay
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/distribution/left-distribution.overlay
     artifact-name: litomnoa-left
   - board: xiao_ble//zmk
     shield: litomnoa_right tom_oled
     snippet: studio-rpc-usb-uart
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/right-calibration.overlay
     artifact-name: litomnoa-right
   - board: xiao_ble//zmk
     shield: litomnoa_left tom_oled tom_oled_180
     snippet: litomnoa-diagnostic
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/left-calibration.overlay
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/distribution/left-distribution.overlay
     artifact-name: litomnoa-left-diagnostic
   - board: xiao_ble//zmk
     shield: litomnoa_right tom_oled
     snippet: litomnoa-diagnostic
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/calibration/right-calibration.overlay
     artifact-name: litomnoa-right-diagnostic
   - board: xiao_ble//zmk
     shield: settings_reset

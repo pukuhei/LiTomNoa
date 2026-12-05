@@ -41,6 +41,13 @@ properties:
   idle-scan-period-ms:
     type: int
     default: 100
+  peer-scan-period-ms:
+    type: int
+    default: 8
+    description: |
+      Decision 245: scan period while only the other half is in use ("hwk", decision 220) and this half's
+      own keys are idle. Between scan-period-ms and idle-scan-period-ms. Samples at this rate are taken raw
+      (no EMA), like the idle rate; a key that becomes a candidate is confirmed at scan-period-ms.
   idle-enter-ms:
     type: int
     default: 5000

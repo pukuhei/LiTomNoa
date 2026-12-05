@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Decision 236: show the left cell on the left OLED, in the empty middle row right of the cat
  * (tom-oled's peripheral screen: x 68..127, between "CONN OK" and the mode/layer row).
- * Every 2 s it alternates between the stage (FULL / HALF / LOW / SWAP) and the smoothed voltage
- * ("1324mV"), so the stage edges can be set from real readings. "BAT --" = no reading yet,
+ * Every 2 s it steps through the stage (FULL / HALF / LOW / SWAP), the counted remaining charge
+ * ("83%", decision 242, 1.5 V lithium cell only) and the voltage ("1324mV"). "BAT --" = no reading yet,
  * "BATERR" = the last reading failed.
  * The label is added to the loaded screen from the display work queue, without changing tom-oled.
  */
@@ -18,21 +18,30 @@
 
 static const char *const stage_names[] = {"FULL", "HALF", "LOW", "SWAP"};
 static lv_obj_t *label;
-static bool show_mv;
+static uint8_t phase;
 
+/* Decision 242: with a 1.5 V lithium cell (counted), three steps: stage, counted "83%", the reading in mV
+ * ("--mV" when it failed). With Ni-MH (voltage stages, decision 236), two: stage and smoothed mV. */
 static void refresh(lv_timer_t *timer) {
     ARG_UNUSED(timer);
     struct litomnoa_battery_status s = litomnoa_battery_status_get();
+    uint8_t pct = litomnoa_battery_count_pct_shown();
+    uint8_t steps = pct <= 100 ? 3 : 2;
+    phase %= steps;
     if (s.state == LITOMNOA_BATTERY_NONE) {
         lv_label_set_text(label, "BAT --");
     } else if (s.state == LITOMNOA_BATTERY_ERROR) {
         lv_label_set_text(label, "BATERR");
-    } else if (show_mv) {
-        lv_label_set_text_fmt(label, "%umV", s.mv);
-    } else {
+    } else if (phase == 0) {
         lv_label_set_text(label, s.stage < ARRAY_SIZE(stage_names) ? stage_names[s.stage] : "?");
+    } else if (steps == 3 && phase == 1) {
+        lv_label_set_text_fmt(label, "%u%%", pct);
+    } else if (s.mv == 0) {
+        lv_label_set_text(label, "--mV");
+    } else {
+        lv_label_set_text_fmt(label, "%umV", s.mv);
     }
-    show_mv = !show_mv;
+    phase++;
 }
 
 static void create(struct k_work *work) {

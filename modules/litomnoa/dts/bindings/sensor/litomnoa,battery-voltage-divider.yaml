@@ -23,3 +23,48 @@ properties:
     description: |
       Decision 236: the level sent for each stage (FULL, HALF, LOW, SWAP) as the battery percentage
       (BAS, the central's OLED, the PC). One more entry than stage-mv.
+  chemistry:
+    type: int
+    default: 0
+    description: |
+      Decision 242: 0 = 1.5 V lithium cell (flat until empty; the level is counted from time and current),
+      1 = Ni-MH (the voltage stages stage-mv, decision 236). Changeable at runtime (litomnoa__bat/chemistry).
+  count-capacity-mah:
+    type: int
+    default: 600
+    description: Decision 242 - rated capacity of the cell (mAh at its own voltage).
+  count-cell-mv:
+    type: int
+    default: 1500
+    description: Decision 242 - the cell's output voltage while counting.
+  count-efficiency-pct:
+    type: int
+    default: 85
+    description: Decision 242 - boost converter efficiency (cell to 3.3 V).
+  count-base-ua:
+    type: int
+    default: 100
+    description: Decision 242 - 3.3 V side current always drawn while awake (CPU idle, BLE link, boost).
+  count-scan-ua:
+    type: int
+    default: 16600
+    description: Decision 242 - 3.3 V side current while the key sensors are awake in a frame (sensors + CPU/ADC).
+  count-oled-ua:
+    type: int
+    default: 3000
+    description: Decision 242 - extra 3.3 V side current while the OLED is lit (ZMK ACTIVE).
+  count-off-uah:
+    type: int
+    default: 400
+    description: Decision 242 - charge counted for each System OFF (its length is unknown).
+  count-stage-pct:
+    type: uint8-array
+    default: [60, 30, 10]
+    description: |
+      Decision 242: lower edges (counted remaining %) of FULL, HALF and LOW. Below the last one is SWAP.
+      One entry less than stage-level.
+  count-reset-on-power-on:
+    type: boolean
+    description: |
+      Decision 242: a power-on boot (power switch, cell out / in; not a wake from System OFF, not a reset)
+      starts the count over at 100 %.

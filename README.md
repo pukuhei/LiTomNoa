@@ -29,6 +29,12 @@ UF2 は [Releases](https://github.com/pukuhei/LiTomNoa/releases/latest) に置�
 - `v` で始まるタグ（例：`v0.2.0`）を push すると、Release firmware の workflow（`.github/workflows/release.yml`）がビルドして、そのタグの Release に UF2 を付けます。Release の説明は `.github/release-notes.md` です。`-` の入ったタグ（例：`v0.2.0-rc1`）は、プレリリースになります。
 - 自分でビルドしたいときは、このリポジトリを fork して **Actions → Build ZMK firmware → Run workflow** を押します。
 
+### 較正の値（仮の値）
+
+公開の UF2 は、どの個体にも合う**仮の較正の値**（キーを離した電圧 2970 mV・底 750 mV、`litomnoa.dtsi` の `calibration-provisional`）でビルドしています。作者の個体で測った値は入れていません。書き込んだら、設定ページの INITIALIZE（下の「イニシャライズ」）で、左右ともキーを離した位置を測ってください。
+
+左手は `distribution/left-distribution.overlay` で、初めから付いている深押し（Q → Esc）を外しています。仮の底の値では、ふつうに底まで打つだけで深押しの線を越えてしまうためです。
+
 ## 書き込み方
 
 1. 書き込む側を USB で PC につなぎます。
@@ -65,6 +71,14 @@ Bluetooth のペアリングや、保存した設定（Studio で変えたキー
 - 前に BT があった左手の親指の段の右端（キー35）は、Cmd+Space にしました。
 - Studio でキーマップを変えている場合は、Studio の設定が優先されます。新しい初期キーマップにしたいときは、設定のリセットをしてください。
 
+## 2026-12 の変更（v0.2.0）
+
+- 電池の持ち：左右の OLED の明るさを 32 → 16 に、キーを読む時間を短く（ADC の取り込み 40 → 10 µs、センサーが起きるのを待つ時間 200 → 100 µs）、右手だけを使っている間の左手の読み取りを 8 → 16 ms にしました。
+- 右手の入力で左手を起こすのは、ボタンを押したときと、トラックボールを本当に動かしたときだけにしました。
+- 電池の残り：1.5 V のリチウム充電池（初めは 600 mAh）では、起きている時間・センサー・OLED の時間と電流の見込みから残りを数えます。左右の OLED と PC に同じ％を出します。電源を入れ直すと 100% から数え直します。電池の種類（Ni-MH なら電圧で見る）と容量は、custom settings `litomnoa__bat` で変えられます。
+- 深押し：キーごとに「ふつうに打った底」を測って、深押しの線をそのキーに合わせられるようにしました（Studio のサブシステム `he__rest` の `DEEP_*`・`PEAK_*`）。測っていないキーは、今までどおり共通の線で判定します。
+- 較正の値を、作者の個体の値から仮の値にしました（上の「較正の値」）。前の版からの人は、INITIALIZE をやり直してください。
+
 ## 構成
 
 | 場所 | 中身 |
@@ -75,7 +89,7 @@ Bluetooth のペアリングや、保存した設定（Studio で変えたキー
 | `modules/litomnoa/` | 自作のモジュール（電池・起床・ADC の共有・自動マウス層など） |
 | `modules/zmk-driver-kscan-he/` | キーの走査のドライバー。[gohanda11/zmk-driver-kscan-he](https://github.com/gohanda11/zmk-driver-kscan-he)（MIT）を元に変えたものです。元の LICENSE と元のファイル（`upstream/`）を残しています。 |
 | `snippets/litomnoa-diagnostic/` | 診断版の設定 |
-| `calibration/` | 左右のキーの較正の値。作者の手元の個体で測った値です。 |
+| `distribution/` | 公開の UF2 だけに付ける設定（左の初めの深押しを外す） |
 | `build.yaml`、`.github/workflows/build.yml` | GitHub Actions のビルド |
 | `.github/workflows/release.yml`、`.github/release-notes.md` | タグを push したときに、UF2 を Release に付ける |
 

@@ -6,3 +6,6 @@ he.rest.Result.released max_size:44
 he.rest.Result.bottom max_size:44
 he.rest.Result.noise max_size:22
 he.rest.Result.status max_size:22
+he.rest.Result.deep_normal max_size:44
+he.rest.Result.deep_hard max_size:44
+he.rest.Result.peaks max_size:44
